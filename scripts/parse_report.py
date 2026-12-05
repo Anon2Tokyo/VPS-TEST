@@ -16,7 +16,7 @@ from pathlib import Path
 
 ANSI_RE = re.compile(r"\x1B\[[0-9;?]*[ -/]*[@-~]")
 IPV4_RE = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b")
-IPV6_RE = re.compile(r"\b([0-9a-fA-F]{1,4}:[0-9a-fA-F]{1,4}):[0-9a-fA-F:]{2,}\b")
+IPV6_RE = re.compile(r"\b([0-9a-fA-F]{1,4}:[0-9a-fA-F]{1,4}):(?:[0-9a-fA-F]{0,4}:)+[0-9a-fA-F]{0,4}\b")
 
 PRESERVED_IPV4_EXACT = {"1.1.1.1", "8.8.8.8", "223.5.5.5", "119.29.29.29"}
 

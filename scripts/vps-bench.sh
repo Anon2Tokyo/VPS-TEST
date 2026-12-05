@@ -125,7 +125,7 @@ mask_ips_stream() {
             -e 's/\b(1\.1\.1\.1|8\.8\.8\.8|223\.5\.5\.5|119\.29\.29\.29|127\.[0-9]+\.[0-9]+\.[0-9]+|10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+)\b/__KEEP__\1__KEEP__/g' \
             -e 's/\b([0-9]{1,3}\.[0-9]{1,3})\.[0-9]{1,3}\.[0-9]{1,3}\b/\1.x.x/g' \
             -e 's/__KEEP__([0-9.]+)__KEEP__/\1/g' \
-            -e 's/([0-9a-fA-F]{1,4}:[0-9a-fA-F]{1,4}):[0-9a-fA-F:]{2,}/\1:xxxx:xxxx/g'
+            -e 's/([0-9a-fA-F]{1,4}:[0-9a-fA-F]{1,4}):([0-9a-fA-F]{0,4}:)+[0-9a-fA-F]{0,4}/\1:xxxx:xxxx/g'
     else
         cat
     fi
@@ -320,7 +320,27 @@ mod_route() {
     log_header "route"
     if has_cmd curl; then
         echo ">>> China 3-ISP Return Route Summary (backtrace)"
-        run_with_timeout bash -c 'curl -sSf https://raw.githubusercontent.com/zhanghanyun/backtrace/main/install.sh | sh' || echo "[WARN] backtrace failed"
+        local arch bt_arch bt_tmp bt_runner=""
+        arch="$(uname -m)"
+        case "$arch" in
+            x86_64|amd64)  bt_arch="amd64" ;;
+            aarch64|arm64) bt_arch="arm64" ;;
+            *)             bt_arch="" ;;
+        esac
+        if [[ -n "$bt_arch" ]]; then
+            bt_tmp="$(mktemp -d)"
+            if [[ "$(id -u)" -ne 0 ]] && has_cmd sudo && sudo -n true 2>/dev/null; then
+                bt_runner="sudo"
+            fi
+            if curl -sSL "https://github.com/zhanghanyun/backtrace/releases/latest/download/backtrace-linux-${bt_arch}.tar.gz" | tar -xz -C "$bt_tmp" 2>/dev/null; then
+                run_with_timeout $bt_runner "${bt_tmp}/backtrace" || echo "[WARN] backtrace failed (requires root/CAP_NET_RAW for raw ICMP)"
+            else
+                echo "[WARN] failed to download backtrace binary for linux-${bt_arch}"
+            fi
+            rm -rf "$bt_tmp"
+        else
+            echo "[WARN] unsupported architecture ($arch) for backtrace binary"
+        fi
     else
         echo "[WARN] curl not found; cannot run backtrace."
     fi
@@ -342,6 +362,7 @@ mod_ip() {
         return
     fi
 
+    export TERM="${TERM:-xterm}"
     local ipq_flags=("-y" "-n")
     if [[ "$IP_FAMILY" == "4" ]]; then
         ipq_flags+=("-4")
@@ -350,7 +371,7 @@ mod_ip() {
     fi
 
     echo "[INFO] Running IPQuality (check.place) with flags: ${ipq_flags[*]}"
-    run_with_timeout bash -c "bash <(curl -Ls https://IP.Check.Place) ${ipq_flags[*]}" || echo "[WARN] IPQuality exited with non-zero status"
+    run_with_timeout bash -c "TERM=xterm bash <(curl -Ls https://IP.Check.Place) ${ipq_flags[*]}" || echo "[WARN] IPQuality exited with non-zero status"
 }
 
 # -------------------- MAIN --------------------
